@@ -1,0 +1,20 @@
+{
+  "name": "تطبيق الكتابة",
+  "short_name": "الكتابة",
+  "description": "دفتر خاص لكتابة الروايات وتنظيمها، وبيانات كل مستخدمة محفوظة على جهازها فقط.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dff2fb",
+  "theme_color": "#7db8d9",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
