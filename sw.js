@@ -1,4 +1,4 @@
-const CACHE = 'writing-app-v6';
+const CACHE = 'writing-app-v7';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
