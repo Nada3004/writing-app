@@ -1,20 +1,32 @@
 {
-  "name": "تطبيق الكتابة",
-  "short_name": "الكتابة",
-  "description": "دفتر خاص لكتابة الروايات وتنظيمها، وبيانات كل مستخدمة محفوظة على جهازها فقط.",
+  "name": "مِحْبَرة — دفتركِ الخاص لكتابة الروايات وتنظيمها",
+  "short_name": "مِحْبَرة",
+  "description": "دفتركِ الخاص لكتابة الروايات وتنظيمها، وبياناتكِ محفوظة على جهازكِ فقط.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#dff2fb",
-  "theme_color": "#7db8d9",
+  "theme_color": "#a8d4f0",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

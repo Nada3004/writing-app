@@ -1,5 +1,5 @@
-const CACHE = 'writing-app-v4';
-const CORE = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE = 'writing-app-v5';
+const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
