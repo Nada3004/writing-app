@@ -253,13 +253,6 @@ ${Eg(g.current?.innerHTML??W)}
 `);else{let Q=`<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${Bl(E.title)}</title><style>body{font-family:Georgia,serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:2;font-size:1.15rem}h1,h2,h3,h4{text-align:center}img{max-width:100%}</style></head><body><h1>${Bl(E.title)}</h1>
 ${E.html.replace(/^\s*<h[12]>[\s\S]*?<\/h[12]>\s*/,"")}
-<script>
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
-</script>
 </body></html>`;Ga(`${x}.html`,Q,"text/html;charset=utf-8")}n(v("نُزّل الملف. احفظيه أو أرسليه لمن تشائين."))}catch{n(v("تعذّر التصدير، حاولي مرة أخرى."))}finally{i(!1)}},b=async()=>{i(!0);try{let{blob:F,pages:E,previewUrls:Q}=await oee({title:t.trim(),plain:a,fontFamily:r.font,fontSize:r.fontSize,lineHeight:r.lineHeight});if(c)c.previewUrls.forEach((R)=>URL.revokeObjectURL(R));f(""),m(!1),u({blob:F,previewUrls:Q,name:`${x}.pdf`,pages:E})}catch{n(v("تعذّر إنشاء ملف PDF، حاولي مرة أخرى."))}finally{i(!1)}},y=async()=>{i(!0);try{let F=await G.exportNode({id:e}),E=F.html.replace(/^\s*<h2>[\s\S]*?<\/h2>\s*/,""),Q=ty({title:F.title,html:`<h1>${Bl(F.title)}</h1>
 ${E}`});A({blob:Q,name:`${x}.docx`,detail:`${q(F.words)} كلمة`})}catch{n(v("تعذّر إنشاء ملف Word، حاولي مرة أخرى."))}finally{i(!1)}},k=async()=>{if(!c)return;let F=new File([c.blob],c.name,{type:"application/pdf"});if(!navigator.canShare?.({files:[F]})){f(v("المشاركة المباشرة غير متاحة من هنا. اضغطي «تنزيل الملف» وستجدينه في مجلد التنزيلات (Downloads) في هاتفك."));return}try{await navigator.share({files:[F],title:t.trim()||c.name}),f(v("أُرسل الملف. إن أردتِ نسخة على هاتفك أيضًا، اضغطي «تنزيل الملف»."))}catch(E){if(E instanceof DOMException&&E.name==="AbortError")return;f(v("تعذّرت المشاركة من هنا. اضغطي «تنزيل الملف» وستجدينه في مجلد التنزيلات (Downloads) في هاتفك، ثم شاركيه من هناك."))}},L=()=>{if(!c)return;I(c.blob,c.name),f(v(`بدأ تنزيل «${c.name}». تجدينه في مجلد التنزيلات (Downloads) في هاتفك، أو في إشعار التنزيل أعلى الشاشة.`))},W=()=>{if(c)c.previewUrls.forEach((F)=>URL.revokeObjectURL(F));u(null),f("")};return S.jsxs(iy,{title:"تصدير هذا النص",icon:S.jsx(ya,{size:19}),children:[S.jsx("p",{className:"mb-3 text-sm leading-relaxed text-[var(--dim)]",children:v("أخرجي النص من التطبيق ملفًا: PDF جاهزًا للقراءة والمشاركة، أو Word ‏(.docx) منسّقًا يفتح في برامج الكتابة، أو نصيًا بسيطًا، أو منسّقًا يفتح في المتصفح بتنسيقه وصوره. ولتصدير رواية كاملة بفصولها، استعملي أزرار التصدير أسفل تبويب فصولها في «رواياتي».")}),S.jsxs("div",{className:"flex flex-wrap gap-2",children:[S.jsx("button",{type:"button",disabled:o,onClick:()=>void b(),className:"rounded-full bg-[var(--accent)] px-5 py-2.5 font-bold text-[var(--on-accent)] disabled:opacity-60",children:o?"جارٍ التجهيز…":"إنشاء PDF"}),S.jsx("button",{type:"button",disabled:o,onClick:()=>void y(),"aria-label":`تصدير Word للنص ${t.trim()||"الحالي"}`,className:"rounded-full border-2 border-[var(--accent)] bg-[var(--surface)] px-5 py-2.5 font-bold text-[var(--accent)] disabled:opacity-60",children:"تصدير Word"}),S.jsx("button",{type:"button",disabled:o,onClick:()=>void h("txt"),className:"rounded-full border-2 border-[var(--accent)] bg-[var(--surface)] px-5 py-2.5 font-medium text-[var(--accent)] disabled:opacity-60",children:"تنزيل ملف نصي"}),S.jsx("button",{type:"button",disabled:o,onClick:()=>void h("html"),className:"rounded-full border-2 border-[var(--accent)] bg-[var(--surface)] px-5 py-2.5 font-medium text-[var(--accent)] disabled:opacity-60",children:"تنزيل ملف منسّق"}),S.jsx("button",{type:"button",onClick:()=>{navigator.clipboard?.writeText(`${t.trim()}
 
@@ -2732,5 +2725,12 @@ var dde=Ve.lazy(()=>Promise.resolve().then(() => (Xee(),{})).then((e)=>({default
 })();
 </script>
 
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
