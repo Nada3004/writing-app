@@ -764,8 +764,15 @@ function ttbyqPdfGetFonts(){
       lat:ttbyqPdfParseTtf(ttbyqPdfB64Bytes(TTBYQ_PDF_LAT_B64),"LiberationSerif")
     };
   }
-  ttbyqPdfFonts.ar.used=new Map();
-  ttbyqPdfFonts.lat.used=new Map();
+  /* used: CID -> {gid,logical}. الرسم الواحد قد يعني حرفين منطقيين
+     مختلفين (مثل « في سياق عربي و» في سياق لاتيني بعد المرآة)،
+     فلكل معنى CID خاص به حتى لا تختلط خريطة ToUnicode عند
+     التحديد والبحث والنسخ من الملف. */
+  [ttbyqPdfFonts.ar,ttbyqPdfFonts.lat].forEach(function(f){
+    f.used=new Map();
+    f.cidByKey=new Map();
+    f.nextCid=f.widths.length;
+  });
   return ttbyqPdfFonts;
 }
 function ttbyqPdfIsArabic(cp){
@@ -906,35 +913,50 @@ function ttbyqPdfVisualOrder(clusters){
   }
   return order.map(function(idx){return {cluster:clusters[idx],level:levels[idx]};});
 }
-var TTBYQ_PDF_MIRROR={"(":")",")":"(" ,"[":"]","]":"[","{":"}","}":"{","«":"»","»":"«"};
+/* علامات مرآوية في خوارزمية الاتجاه الثنائي: في المستوى الفردي
+   (العربي) يُرسم الشكل المقابل، فتفتح « بشكل » على يمين الحوار
+   وتغلق » بشكل « على يساره، كما في المحرر وWord وPDF العادي.
+   الحرف المنطقي المخزّن لا يتغير أبدًا؛ المرآة للرسم فقط. */
+var TTBYQ_PDF_MIRROR={"(":")",")":"(" ,"[":"]","]":"[","{":"}","}":"{",
+  "«":"»","»":"«","‹":"›","›":"‹","<":">",">":"<",
+  "〈":"〉","〉":"〈","《":"》","》":"《","【":"】","】":"【",
+  "〔":"〕","〕":"〔","〖":"〗","〗":"〖","⟨":"⟩","⟩":"⟨",
+  "⟪":"⟫","⟫":"⟪","⸂":"⸃","⸃":"⸂","⸄":"⸅","⸅":"⸄"};
+function ttbyqPdfRegisterGlyph(f,gid,logical){
+  var key=gid+"|"+logical,cid=f.cidByKey.get(key);
+  if(cid===undefined){
+    cid=f.used.has(gid)?f.nextCid++:gid;
+    f.cidByKey.set(key,cid);
+    f.used.set(cid,{gid:gid,logical:logical});
+  }
+  return {font:f,gid:gid,cid:cid,widthUnits:f.widths[gid]||0};
+}
 function ttbyqPdfClusterGlyphs(fonts,cluster,level){
   var cp=cluster.baseCp,ch=cluster.logical[0];
   var font,renderCp=cp;
+  if(TTBYQ_PDF_MIRROR[ch]&&level%2===1)renderCp=TTBYQ_PDF_MIRROR[ch].codePointAt(0);
   if(ttbyqPdfIsArabic(cp)||(cp>=0x600&&cp<=0x8FF)||cp===0xAB||cp===0xBB||cp===0x20){
     font=fonts.ar;
-    if((cp===0xAB||cp===0xBB)&&level%2===1)renderCp=cp===0xAB?0xBB:0xAB;
   }else{
     font=fonts.lat;
-    if(TTBYQ_PDF_MIRROR[ch]&&level%2===1)renderCp=TTBYQ_PDF_MIRROR[ch].codePointAt(0);
   }
   function lookup(f,c,logical){
     var gid=f.cmap.get(c);
     if(gid===undefined)return null;
-    if(!f.used.has(gid))f.used.set(gid,logical);
-    return {font:f,gid:gid,widthUnits:f.widths[gid]||0};
+    return ttbyqPdfRegisterGlyph(f,gid,logical);
   }
   var got=lookup(font,renderCp,cluster.baseChar);
   if(!got){
     var other=font===fonts.ar?fonts.lat:fonts.ar;
-    got=lookup(other,cp,cluster.baseChar);
+    got=lookup(other,renderCp,cluster.baseChar)||lookup(other,cp,cluster.baseChar);
     if(got)font=other;
   }
   if(!got){
     font=fonts.lat;
-    if(!font.used.has(0))font.used.set(0,cluster.baseChar);
-    got={font:font,gid:0,widthUnits:500};
+    got=ttbyqPdfRegisterGlyph(font,0,cluster.baseChar);
+    got.widthUnits=500;
   }
-  var glyphs=[{font:got.font,gid:got.gid,widthUnits:got.widthUnits,mark:false,dy:0}];
+  var glyphs=[{font:got.font,gid:got.gid,cid:got.cid,widthUnits:got.widthUnits,mark:false,dy:0}];
   var hasShadda=cluster.marks.indexOf(0x651)>=0;
   cluster.marks.forEach(function(m){
     var mg=lookup(fonts.ar,m,String.fromCodePoint(m));
@@ -942,7 +964,7 @@ function ttbyqPdfClusterGlyphs(fonts,cluster,level){
     var dy=0;
     /* حركة فوق الشدة تُرفع فوقها حتى لا تتداخلا */
     if(hasShadda&&m!==0x651&&(m===0x64B||m===0x64C||m===0x64E||m===0x64F||m===0x670))dy=0.22;
-    glyphs.push({font:mg.font,gid:mg.gid,widthUnits:0,mark:true,dy:dy});
+    glyphs.push({font:mg.font,gid:mg.gid,cid:mg.cid,widthUnits:0,mark:true,dy:dy});
   });
   return glyphs;
 }
@@ -1150,8 +1172,16 @@ function ttbyqPdfUtf16Hex(text,withBom){
   for(var i=0;i<text.length;i++)hex+=text.charCodeAt(i).toString(16).padStart(4,"0").toUpperCase();
   return "<"+hex+">";
 }
-/* sections: [{title,blocks,pageBreakBefore}] — يعيد {blob,pages,previewUrls,skippedImages} */
-async function ttbyqMakeTextPdf(sections,opts){
+/* sections: [{title,blocks,pageBreakBefore}] — يعيد {blob,pages,previewUrls,skippedImages}
+   التوليدات تُصفّ واحدًا بعد آخر لأن خرائط الخطوط مشتركة بينها،
+   فلا يتداخل توليدان ويخلط أحدهما رموز الآخر. */
+var ttbyqPdfQueue=Promise.resolve();
+function ttbyqMakeTextPdf(sections,opts){
+  var run=ttbyqPdfQueue.then(function(){return ttbyqMakeTextPdfInner(sections,opts);});
+  ttbyqPdfQueue=run.catch(function(){});
+  return run;
+}
+async function ttbyqMakeTextPdfInner(sections,opts){
   opts=opts||{};
   var fonts=ttbyqPdfGetFonts();
   var cache=new Map();
@@ -1278,7 +1308,7 @@ async function ttbyqMakeTextPdf(sections,opts){
       item.items.forEach(function(it){
         it.glyphs.forEach(function(g){
           var gx=vx+(g.mark?Math.max(0,(it.width-item.size*0.18)/2):0);
-          flat.push({font:g.font,gid:g.gid,adv:g.mark?0:g.widthUnits*item.size/g.font.upm,
+          flat.push({font:g.font,cid:g.cid,adv:g.mark?0:g.widthUnits*item.size/g.font.upm,
                      x:gx,y:item.y+(g.dy||0)*item.size});
         });
         vx+=it.width;
@@ -1296,7 +1326,7 @@ async function ttbyqMakeTextPdf(sections,opts){
             parts.push(((pen-g.x)/item.size*1000).toFixed(1));
             pen=g.x;
           }
-          parts.push("<"+g.gid.toString(16).padStart(4,"0").toUpperCase()+">");
+          parts.push("<"+g.cid.toString(16).padStart(4,"0").toUpperCase()+">");
           pen+=g.adv;
         });
         ops.push("BT /"+(group.font===fonts.ar?"F1":"F2")+" "+item.size.toFixed(2)+
@@ -1313,7 +1343,7 @@ async function ttbyqMakeTextPdf(sections,opts){
     numItems.forEach(function(it){
       it.glyphs.forEach(function(g){
         ops.push("BT /F2 11 Tf 0.48 0.55 0.59 rg 1 0 0 1 "+nx.toFixed(2)+
-                 " 42 Tm <"+g.gid.toString(16).padStart(4,"0").toUpperCase()+"> Tj ET");
+                 " 42 Tm <"+g.cid.toString(16).padStart(4,"0").toUpperCase()+"> Tj ET");
       });
       nx+=it.width;
     });
@@ -1344,19 +1374,30 @@ async function ttbyqMakeTextPdf(sections,opts){
       font.bbox.map(scale).join(" ")+"] /Ascent "+scale(font.ascent)+
       " /Descent "+scale(font.descent)+" /CapHeight 700 /StemV 80 /FontFile2 "+
       fileObj+" 0 R >>"));
-    var widthEntries=Array.from(font.used.keys()).sort(function(a,b){return a-b;})
-      .map(function(gid){return gid+" ["+Math.round((font.widths[gid]||0)*1000/font.upm)+"]";});
+    var widthEntries=Array.from(font.used.entries()).sort(function(a,b){return a[0]-b[0];})
+      .map(function(e){return e[0]+" ["+Math.round((font.widths[e[1].gid]||0)*1000/font.upm)+"]";});
+    /* خريطة CID إلى رسم الخط: تسمح بأن يحمل الرسم الواحد أكثر من
+       CID، واحدًا لكل حرف منطقي يعنيه في سياقات الاتجاه المختلفة. */
+    var maxCid=0;
+    font.used.forEach(function(v,cid){if(cid>maxCid)maxCid=cid;});
+    var cidToGid=new Uint8Array((maxCid+1)*2);
+    font.used.forEach(function(v,cid){
+      cidToGid[cid*2]=(v.gid>>8)&0xFF;
+      cidToGid[cid*2+1]=v.gid&0xFF;
+    });
+    var cidToGidObj=await streamObject("",cidToGid,true);
     var cidObj=addObject(encoder.encode(
       "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /"+font.name+
       " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"+
-      " /FontDescriptor "+descObj+" 0 R /DW 500 /W ["+widthEntries.join(" ")+"] >>"));
+      " /FontDescriptor "+descObj+" 0 R /DW 500 /CIDToGIDMap "+cidToGidObj+
+      " 0 R /W ["+widthEntries.join(" ")+"] >>"));
     var bfEntries=Array.from(font.used.entries()).sort(function(a,b){return a[0]-b[0];});
     var bfChunks=[];
     for(var bi=0;bi<bfEntries.length;bi+=100){
       var part=bfEntries.slice(bi,bi+100);
       bfChunks.push(part.length+" beginbfchar\n"+part.map(function(e){
         return "<"+e[0].toString(16).padStart(4,"0").toUpperCase()+"> "+
-               ttbyqPdfUtf16Hex(e[1],false);
+               ttbyqPdfUtf16Hex(e[1].logical,false);
       }).join("\n")+"\nendbfchar");
     }
     var cmapText="/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"+
